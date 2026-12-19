@@ -20,7 +20,7 @@ services:
       # Minutes between status checks.
       STATUS_CHECK_INTERVAL: "5"
       # Text shown next to the bot's name (type fixed to "Playing").
-      BOT_ACTIVITY: "a game server"
+      BOT_ACTIVITY: "Connected to MQTT"
       # --- MQTT broker (plain TCP) ---
       MQTT_SERVER: your-mqtt-server-here:1883
       # Optional broker credentials (leave empty for anonymous brokers).
