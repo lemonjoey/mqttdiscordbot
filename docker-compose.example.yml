@@ -3,19 +3,11 @@
 # Copy this file to docker-compose.yml and fill in your real values:
 #   cp docker-compose.example.yml docker-compose.yml
 #
-# docker-compose.yml is gitignored on purpose - it contains your secrets
-# and must never be committed. This example file is the public template.
 services:
-  gameserver-bot:
-    # Published image (built automatically on every vX.Y.Z release tag).
-    # Adjust "lemonjoey" if your GitHub handle differs.
+  mqttdiscordbot:
+    container_name: mqttdiscordbot
     image: ghcr.io/lemonjoey/mqttdiscordbot:latest
-    # Handy for local development - lets `docker compose up --build`
-    # compile the bot from this checkout instead of pulling the image.
-    build:
-      context: .
     restart: unless-stopped
-    init: true
     environment:
       # --- Discord ---
       # Bot token from the Discord Developer Portal (Bot -> Token).

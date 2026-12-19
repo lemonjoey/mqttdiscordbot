@@ -24,11 +24,17 @@ cd mqttdiscordbot
 cp docker-compose.example.yml docker-compose.yml
 nano docker-compose.yml   # fill in tokens, guild/channel IDs and broker address
 
-# 3. Build & start
-docker compose up -d --build
+# 3. Pull & start
+docker compose up -d
 
 # 4. Watch the logs
 docker compose logs -f
+```
+
+To update to a newer release later:
+
+```bash
+docker compose pull && docker compose up -d
 ```
 
 Prebuilt images are published to GitHub Container Registry on every release
