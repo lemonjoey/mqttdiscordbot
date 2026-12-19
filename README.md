@@ -3,60 +3,77 @@
 A tiny Discord bot, written in **Rust**, that lets you start (and automatically
 stop) a remote game server via MQTT.
 
-* `/startup` slash command publishes `gameserver/power = start` to your MQTT
-  broker and posts a plain-text *"Booting!"* notice to a Discord channel.
-* A background watcher checks a status channel every *N* minutes for an embed
-  containing a white-check-mark (✅ / `:white_check_mark:`).
-  If the server is not ready, it waits one more interval and then publishes
-  `gameserver/power = stop` plus a plain-text *"All Servers Offline"* notice.
-* All settings and secrets are provided as environment variables - via
-  `docker-compose.yml` when running with Docker, or a `.env` file for
-  bare-metal runs. Nothing is hard-coded.
+| Command | Purpose |
+| --- | --- |
+| `/startup` | Boot the game server (publishes MQTT `start`) and post a notice. |
 
-## Quick start (Docker + docker-compose)
+A background watcher checks a status channel every *N* minutes for an embed
+containing a white-check-mark (✅ / `:white_check_mark:`). If the server is not
+ready, it waits one more interval and then publishes MQTT `stop` plus a
+plain-text *"All Servers Offline"* notice.
 
-```bash
-# 1. Get the code
-git clone https://github.com/lemonjoey/mqttdiscordbot.git
-cd mqttdiscordbot
+## Run with Docker
 
-# 2. Create your local compose file with your real values
-cp docker-compose.example.yml docker-compose.yml
-nano docker-compose.yml   # fill in tokens, guild/channel IDs and broker address
+No clone, no build — just pull the published image. Copy the compose file below
+into a file named `docker-compose.yml`, fill in the values marked *you*, and
+start it:
 
-# 3. Pull & start
-docker compose up -d
-
-# 4. Watch the logs
-docker compose logs -f
+```yaml
+services:
+  mqttdiscordbot:
+    container_name: mqttdiscordbot
+    image: ghcr.io/lemonjoey/mqttdiscordbot:latest
+    restart: unless-stopped
+    environment:
+      # --- Discord ---
+      DISCORD_BOT_SECRET: you-discord-bot-token
+      DISCORD_GUILD_ID: "you-guild-id"
+      STATUS_CHECK_CHANNEL_ID: "you-status-check-channel-id"
+      STATUS_OUTPUT_CHANNEL_ID: "you-output-channel-id"
+      STATUS_CHECK_INTERVAL: "5"          # minutes between checks
+      # --- MQTT broker (plain TCP) ---
+      MQTT_SERVER: you-mqtt-host:1883
+      MQTTUSERNAME: ""                    # optional
+      MQTTPASSWORD: ""                    # optional
 ```
 
-To update to a newer release later:
+Start it and view its logs:
+
+```bash
+docker compose pull
+docker compose up -d
+docker compose logs -f mqttdiscordbot
+```
+
+To update to the latest image later:
 
 ```bash
 docker compose pull && docker compose up -d
 ```
 
-Prebuilt images are published to GitHub Container Registry on every release
-tag (`vX.Y.Z`): `ghcr.io/lemonjoey/mqttdiscordbot:<version>` plus `:latest`
-(adjust the username in `docker-compose.yml` if your GitHub handle differs).
+Stop the bot with `docker compose down`.
 
-### Where the configuration lives
+> Images are published to GitHub Container Registry on every release tag
+> (`vX.Y.Z`): `ghcr.io/lemonjoey/mqttdiscordbot:<version>` plus `:latest`.
+> Adjust `lemonjoey` if your GitHub handle differs. A commented version of this
+> template also lives in [`docker-compose.example.yml`](docker-compose.example.yml)
+> for people who clone the repo.
 
-All runtime settings (tokens, IDs, broker address) are plain `environment:`
-entries in `docker-compose.yml`. That file is **gitignored** - it holds your
-real values and never gets committed. The repository ships
-`docker-compose.example.yml` as the public template; copy it and fill it in:
+## Discord application setup
 
-```bash
-cp docker-compose.example.yml docker-compose.yml
-```
+1. Create an application at the [Developer Portal](https://discord.com/developers/applications)
+   and add a **Bot**.
+2. Copy the bot token into `DISCORD_BOT_SECRET`.
+3. Enable **Message Content Intent** under *Bot → Privileged Gateway Intents*.
+4. Invite the bot with the `bot` + `applications.commands` scopes and grant it
+   *View Channels*, *Send Messages*, *Read Message History* and
+   *Use Application Commands*.
+5. Grab the numeric IDs (right-click → *Copy ID* with Developer Mode on) for
+   the guild and the two channels.
 
-## Configuration
+## Configuration reference
 
-All values are environment variables - set them under `environment:` in
-`docker-compose.yml` (Docker) or in a `.env` file next to the binary
-(bare-metal runs):
+All values are environment variables in the compose file:
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
@@ -70,38 +87,48 @@ All values are environment variables - set them under `environment:` in
 | `MQTTUSERNAME` | - | - | Broker username (optional). |
 | `MQTTPASSWORD` | - | - | Broker password (optional). |
 
-## Discord application setup
+## Run natively with Rust (without Docker)
 
-1. Create an application at the [Developer Portal](https://discord.com/developers/applications)
-   and add a **Bot**.
-2. Copy the bot token into `DISCORD_BOT_SECRET`.
-3. Enable **Message Content Intent** under *Bot → Privileged Gateway Intents*
-   (the bot requests this intent).
-4. Invite the bot with the `bot` + `applications.commands` scopes and grant it
-   *View Channels*, *Send Messages*, *Read Message History* and
-   *Use Application Commands* in your server.
-5. Grab the numeric IDs (right-click → *Copy ID* with Developer Mode on) for
-   the guild and channels.
-
-## Running without Docker
+Install Rust with [rustup](https://rustup.rs), then from a clone of the repo:
 
 ```bash
 cargo build --release
-./target/release/mqttdiscordbot     # reads ./.env automatically
+./target/release/mqttdiscordbot
 ```
 
-Or with `cargo run` for development. `RUST_LOG=debug` enables verbose logging.
+The bot reads its configuration from a `.env` file in the working directory (or
+from real environment variables) using the same names as the table above.
+`RUST_LOG=debug` enables verbose logging. Press `Ctrl+C` to stop.
+
+## Development
+
+```bash
+cargo test        # run the unit tests
+cargo run         # development run
+```
+
+## Build the container from source
+
+If you'd rather compile the image yourself (or modify the bot), clone the repo
+and build locally:
+
+```bash
+git clone https://github.com/lemonjoey/mqttdiscordbot.git
+cd mqttdiscordbot
+docker build -t mqttdiscordbot:local .
+```
+
+Then point your compose file at `mqttdiscordbot:local`, or run the binary
+directly with `cargo run --release`.
 
 ## Notes & limitations
 
 * MQTT uses plain TCP; TLS (`mqtts://`) and WebSocket brokers are not
-  supported. The scheme is ignored with a warning if you use it anyway.
+  supported.
 * The `/startup` command is registered in the single guild given by
   `DISCORD_GUILD_ID` (instant sync, unlike global commands).
-* The MQTT topic (`gameserver/power`) and payload values (`start`/`stop`)
-  are fixed - matching the original game-server scripts.
-* Messages are published with QoS 2 and the bot waits for the broker to
-  acknowledge them before continuing.
+* The MQTT topic (`gameserver/power`) and payloads (`start`/`stop`) are fixed.
+* Messages are published with QoS 2 and acknowledged by the broker.
 
 ## License
 
