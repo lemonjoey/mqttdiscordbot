@@ -55,7 +55,6 @@ Stop the bot with `docker compose down`.
 
 > Images are published to GitHub Container Registry on every release tag
 > (`vX.Y.Z`): `ghcr.io/lemonjoey/mqttdiscordbot:<version>` plus `:latest`.
-> Adjust `lemonjoey` if your GitHub handle differs. A commented version of this
 > template also lives in [`docker-compose.example.yml`](docker-compose.example.yml)
 > for people who clone the repo.
 

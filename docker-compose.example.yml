@@ -9,10 +9,8 @@ services:
     image: ghcr.io/lemonjoey/mqttdiscordbot:latest
     restart: unless-stopped
     environment:
-      # --- Discord ---
       # Bot token from the Discord Developer Portal (Bot -> Token).
       DISCORD_BOT_SECRET: your-discord-bot-token-here
-      # Numeric server ID where /startup is registered (right-click the
       # server name in Discord -> Copy ID; keep the quotes).
       DISCORD_GUILD_ID: "your-discord-guild-id-here"
       # Channel scanned for the server-status embeds.
