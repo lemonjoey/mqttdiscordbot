@@ -1,0 +1,24 @@
+# Discord-MQTT Game-Server Bot
+#
+# Secrets/config are loaded from a .env file that is mounted into the
+# container at /app/.env (read-only). By default it is expected next to
+# this compose file (./.env). If you ever want to keep it somewhere else,
+# point ENV_FILE at the new location - nothing else has to change:
+#
+#   ENV_FILE=/etc/mqttdiscordbot/bot.env docker compose up -d
+#
+# (ENV_FILE can also live in the .env file that sits next to this
+#  compose file - Compose reads it for interpolation automatically.)
+services:
+  gameserver-bot:
+    # Published image (built automatically on every vX.Y.Z release tag).
+    # Change "lemonjoey" if your GitHub account name differs.
+    image: ghcr.io/lemonjoey/mqttdiscordbot:latest
+    # Handy for local development - lets `docker compose up --build`
+    # compile the bot from this checkout instead of pulling the image.
+    build:
+      context: .
+    restart: unless-stopped
+    init: true
+    volumes:
+      - ${ENV_FILE:-./.env}:/app/.env:ro

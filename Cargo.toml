@@ -1,0 +1,27 @@
+[package]
+name = "mqttdiscordbot"
+version = "0.1.0"
+edition = "2021"
+description = "Discord bot that starts/stops a game server via MQTT"
+license = "MIT"
+repository = "https://github.com/lemonjoey/mqttdiscordbot"
+readme = "README.md"
+
+[[bin]]
+name = "mqttdiscordbot"
+path = "src/main.rs"
+
+[dependencies]
+serenity = "0.12"
+rumqttc = "0.25"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
+anyhow = "1"
+dotenvy = "0.15"
+serde_json = "1"
+log = "0.4"
+env_logger = "0.11"
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1

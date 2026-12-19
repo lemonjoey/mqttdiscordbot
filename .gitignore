@@ -1,0 +1,16 @@
+# Rust / Cargo
+/target
+
+# Secrets - never commit the real environment file
+.env
+.env.*
+!.env.example
+
+# Editors / misc
+.idea/
+.vscode/
+*.iml
+node_modules/
+build/
+__pycache__/
+*.pyc

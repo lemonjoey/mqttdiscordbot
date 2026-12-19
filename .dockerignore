@@ -1,0 +1,16 @@
+# Never ship secrets or VCS data into the image
+.env
+.env.*
+!.env.example
+.git
+.gitignore
+.github
+
+# Build artefacts (the image builds from scratch)
+target
+
+# Docs & orchestration are not needed inside the image
+README.md
+docker-compose.yml
+docker-compose*.yml
+Dockerfile
