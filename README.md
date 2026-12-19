@@ -82,7 +82,6 @@ All values are environment variables in the compose file:
 | `STATUS_CHECK_CHANNEL_ID` | - | - | Channel scanned for the server-status embed. |
 | `STATUS_OUTPUT_CHANNEL_ID` | - | - | Channel receiving the plain-text boot/shutdown notices. |
 | `STATUS_CHECK_INTERVAL` | - | `5` | Minutes between status checks. |
-| `STATUS_CHECK_DRY_RUN` | - | off | `1`/`true`/`yes`/`on` → simulate shutdowns without publishing MQTT. |
 | `MQTT_SERVER` | ✅ | - | Broker as `host`, `host:port`, `mqtt://host:port` or `tcp://host:port` (plain TCP, default port `1883`). |
 | `MQTTUSERNAME` | - | - | Broker username (optional). |
 | `MQTTPASSWORD` | - | - | Broker password (optional). |

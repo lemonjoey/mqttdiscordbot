@@ -9,8 +9,8 @@
 //!     2. Scans `STATUS_CHECK_CHANNEL_ID` for an embed containing a
 //!        white-check-mark (✅ or `:white_check_mark:`).
 //!     3. Ready embed found -> log info, reset the shutdown flag.
-//!     4. No ready embed -> wait one more interval, publish MQTT *stop*
-//!        (or dry-run), post a plain-text notice to `STATUS_OUTPUT_CHANNEL_ID`.
+//!     4. No ready embed -> wait one more interval, publish MQTT *stop* and
+//!        post a plain-text notice to `STATUS_OUTPUT_CHANNEL_ID`.
 //!
 //! All configuration is read from a `.env` file (or regular environment
 //! variables); see the README for the full list.
@@ -35,8 +35,6 @@ const MQTT_TOPIC: &str = "gameserver/power";
 /// Plain-text messages posted to the output channel.
 const STARTUP_MESSAGE: &str = "**PC Status**: Booting! Wait for the next status update.";
 const SHUTDOWN_MESSAGE: &str = "**PC Status**: All Servers Offline. Sending PC Shutdown Command.";
-const DRY_RUN_SHUTDOWN_MESSAGE: &str =
-    "[DRY-RUN] **PC Status**: All Servers Offline. Sending PC Shutdown Command.";
 
 /// How long to wait for the broker to acknowledge a QoS 2 publish.
 const MQTT_ACK_TIMEOUT: Duration = Duration::from_secs(15);
@@ -64,7 +62,6 @@ struct Config {
     /// Interval between status checks.
     interval: Duration,
     interval_minutes: u64,
-    dry_run: bool,
     mqtt: MqttConfig,
 }
 impl Config {
@@ -91,15 +88,6 @@ impl Config {
             bail!("STATUS_CHECK_INTERVAL must be greater than 0 minutes");
         }
 
-        let dry_run = std::env::var("STATUS_CHECK_DRY_RUN")
-            .map(|v| {
-                matches!(
-                    v.trim().to_lowercase().as_str(),
-                    "1" | "true" | "yes" | "on"
-                )
-            })
-            .unwrap_or(false);
-
         let mqtt = MqttConfig::from_env()?;
 
         Ok(Self {
@@ -109,7 +97,6 @@ impl Config {
             output_channel,
             interval: Duration::from_secs(interval_minutes * 60),
             interval_minutes,
-            dry_run,
             mqtt,
         })
     }
@@ -359,32 +346,17 @@ async fn status_monitor(ctx: Context, cfg: Arc<Config>, shutdown_sent: Arc<Atomi
                     );
                     tokio::time::sleep(cfg.interval).await;
 
-                    // Publish the shutdown (or simulate it) and notify.
-                    let published = if cfg.dry_run {
-                        info!("[DRY-RUN] Would publish MQTT shutdown payload now.");
-                        true
-                    } else {
-                        match publish_async(Arc::new(cfg.mqtt.clone()), "stop".to_string()).await {
-                            Ok(()) => {
-                                info!("🚨 Published MQTT shutdown payload after delay.");
-                                true
-                            }
-                            Err(err) => {
-                                error!("Failed to publish MQTT shutdown: {err:#}");
-                                error!("Will retry on the next interval (shutdown flag not set).");
-                                false
-                            }
+                    // Publish the shutdown and notify.
+                    match publish_async(Arc::new(cfg.mqtt.clone()), "stop".to_string()).await {
+                        Ok(()) => {
+                            info!("🚨 Published MQTT shutdown payload after delay.");
+                            post_notice(&ctx, &cfg, SHUTDOWN_MESSAGE).await;
+                            shutdown_sent.store(true, Ordering::SeqCst);
                         }
-                    };
-
-                    if published {
-                        let message = if cfg.dry_run {
-                            DRY_RUN_SHUTDOWN_MESSAGE
-                        } else {
-                            SHUTDOWN_MESSAGE
-                        };
-                        post_notice(&ctx, &cfg, message).await;
-                        shutdown_sent.store(true, Ordering::SeqCst);
+                        Err(err) => {
+                            error!("Failed to publish MQTT shutdown: {err:#}");
+                            error!("Will retry on the next interval (shutdown flag not set).");
+                        }
                     }
                 }
             }
@@ -519,10 +491,9 @@ async fn main() -> Result<()> {
 
     let cfg = Arc::new(Config::from_env()?);
     info!(
-        "Configuration loaded (guild {}, interval {} minute(s), dry-run: {})",
+        "Configuration loaded (guild {}, interval {} minute(s))",
         cfg.guild.get(),
-        cfg.interval_minutes,
-        if cfg.dry_run { "yes" } else { "no" }
+        cfg.interval_minutes
     );
 
     let intents =
@@ -561,19 +532,5 @@ mod tests {
         assert_eq!(parse_mqtt_server("[::1]:1883").unwrap(), ("[::1]".into(), 1883));
         assert!(parse_mqtt_server("mqtt://").is_err());
         assert!(parse_mqtt_server("host:notaport").is_err());
-    }
-
-    #[test]
-    fn dry_run_values() {
-        let is_dry = |v: &str| {
-            matches!(v.trim().to_lowercase().as_str(), "1" | "true" | "yes" | "on")
-        };
-        assert!(is_dry("1"));
-        assert!(is_dry("TRUE"));
-        assert!(is_dry(" yes "));
-        assert!(!is_dry(""));
-        // The old Python code treated "0" as dry-run; the Rust port does not.
-        assert!(!is_dry("0"));
-        assert!(!is_dry("no"));
     }
 }
