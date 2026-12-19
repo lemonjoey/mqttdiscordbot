@@ -28,23 +28,33 @@ RUN touch src/main.rs \
 # (b) the binary is a working bot, not a crashed artefact: run it exactly as
 #     CI/runtimes without config would. It must fail fast with the clear
 #     "DISCORD_BOT_SECRET is not set" error (see Config::required) instead of
-#     exiting silently or flooding logs.
+#     exiting silently or flooding logs. The output is captured to a file and
+#     grepped from it - no shell pipes - so hadolint's DL4006 pipefail rule
+#     never applies and the guard stays a single predictable `sh -c`.
 RUN test "$(stat -c%s target/release/mqttdiscordbot)" -gt 1000000 \
-    && out="$(./target/release/mqttdiscordbot 2>&1 || true)" \
-    && printf '%s\n' "$out" | grep -q "DISCORD_BOT_SECRET"
+    && (./target/release/mqttdiscordbot >/tmp/config-check.log 2>&1 || true) \
+    && grep -q "DISCORD_BOT_SECRET" /tmp/config-check.log
 
 # ---------------------------------------------------------------------------
 # Runtime stage - minimal image with just the binary
 # ---------------------------------------------------------------------------
 FROM debian:bookworm-slim
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates \
-    && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --create-home --uid 1001 bot
+# Dedicated non-root account. The UID is referenced numerically below
+# (`USER 1001`) so the container never relies on name resolution being
+# present on the host system (hadolint DL3066).
+RUN useradd --system --create-home --uid 1001 bot
 
-USER bot
+# TLS trust anchors, copied straight from the builder image (same Debian
+# base, so the CA store is identical). Copying avoids `apt-get` in the
+# runtime stage entirely: no package versions to pin (DL3008), no apt
+# metadata to clean up, and a smaller layer surface with nothing unnamed
+# installed post-build.
+COPY --from=builder /usr/share/ca-certificates /usr/share/ca-certificates
+COPY --from=builder /etc/ssl/certs /etc/ssl/certs
+
 WORKDIR /app
+USER 1001
 
 COPY --from=builder /app/target/release/mqttdiscordbot /usr/local/bin/mqttdiscordbot
 
@@ -56,5 +66,4 @@ COPY --from=builder /app/target/release/mqttdiscordbot /usr/local/bin/mqttdiscor
 # =info, serenity=warn, ...") and flood the container logs with serenity's
 # internal INFO chatter. Leave RUST_LOG unset; operators can opt in with
 # `docker compose up` + `RUST_LOG=...` when they need deeper tracing.
-ENTRYPOINT ["mqttdiscordbot"]
 ENTRYPOINT ["mqttdiscordbot"]

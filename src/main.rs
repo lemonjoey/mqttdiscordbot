@@ -24,13 +24,18 @@ use log::{debug, error, info, warn};
 use rumqttc::{Client, Event, Incoming, MqttOptions, QoS};
 use serde_json::Value;
 use serenity::all::{
-    ChannelId, Client as DiscordClient, CommandInteraction, Context, CreateCommand,
+    ActivityData, ChannelId, Client as DiscordClient, CommandInteraction, Context, CreateCommand,
     CreateInteractionResponse, CreateInteractionResponseFollowup, CreateInteractionResponseMessage,
     CreateMessage, EventHandler, GatewayIntents, GetMessages, GuildId, Interaction, Ready,
 };
 
 /// MQTT topic the game server listens on.
 const MQTT_TOPIC: &str = "gameserver/power";
+
+/// Discord activity text shown as "Playing <value>" next to the bot's name
+/// when `BOT_ACTIVITY` is unset or empty. The activity type is fixed to
+/// `Playing`; only the text is configurable.
+const DEFAULT_BOT_ACTIVITY: &str = "a game server";
 
 /// Plain-text messages posted to the output channel.
 const STARTUP_MESSAGE: &str = "**PC Status**: Booting! Wait for the next status update.";
@@ -59,6 +64,8 @@ struct Config {
     guild: GuildId,
     check_channel: Option<ChannelId>,
     output_channel: Option<ChannelId>,
+    /// Text shown as "Playing <value>" on the bot's Discord profile.
+    bot_activity: String,
     /// Interval between status checks.
     interval: Duration,
     interval_minutes: u64,
@@ -72,6 +79,9 @@ impl Config {
 
         let check_channel = optional_id("STATUS_CHECK_CHANNEL_ID").map(ChannelId::new);
         let output_channel = optional_id("STATUS_OUTPUT_CHANNEL_ID").map(ChannelId::new);
+
+        let bot_activity =
+            optional("BOT_ACTIVITY").unwrap_or_else(|| DEFAULT_BOT_ACTIVITY.to_string());
 
         let interval_minutes: u64 = std::env::var("STATUS_CHECK_INTERVAL")
             .ok()
@@ -95,6 +105,7 @@ impl Config {
             guild,
             check_channel,
             output_channel,
+            bot_activity,
             interval: Duration::from_secs(interval_minutes * 60),
             interval_minutes,
             mqtt,
@@ -491,9 +502,10 @@ async fn main() -> Result<()> {
 
     let cfg = Arc::new(Config::from_env()?);
     info!(
-        "Configuration loaded (guild {}, interval {} minute(s))",
+        "Configuration loaded (guild {}, interval {} minute(s), status \"Playing {}\")",
         cfg.guild.get(),
-        cfg.interval_minutes
+        cfg.interval_minutes,
+        cfg.bot_activity
     );
 
     let intents =
@@ -506,6 +518,9 @@ async fn main() -> Result<()> {
 
     let mut client = DiscordClient::builder(&cfg.discord_token, intents)
         .event_handler(handler)
+        // Presence is fixed to the "Playing <BOT_ACTIVITY>" shape; the text
+        // comes from the BOT_ACTIVITY environment variable.
+        .activity(ActivityData::playing(cfg.bot_activity.clone()))
         .await
         .context("failed to build the Discord client")?;
 
