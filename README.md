@@ -9,7 +9,10 @@ stop) a remote game server via MQTT.
   containing a white-check-mark (✅ / `:white_check_mark:`).
   If the server is not ready, it waits one more interval and then publishes
   `gameserver/power = stop` plus a plain-text *"All Servers Offline"* notice.
-* All settings and secrets come from a `.env` file.
+* All settings and secrets are provided as environment variables - via
+  `docker-compose.yml` when running with Docker, or a `.env` file for
+  bare-metal runs. Nothing is hard-coded.
+
 ## Quick start (Docker + docker-compose)
 
 ```bash
@@ -17,9 +20,9 @@ stop) a remote game server via MQTT.
 git clone https://github.com/lemonjoey/mqttdiscordbot.git
 cd mqttdiscordbot
 
-# 2. Create your secrets file
-cp .env.example .env
-nano .env        # fill in tokens, guild/channel IDs and broker address
+# 2. Create your local compose file with your real values
+cp docker-compose.example.yml docker-compose.yml
+nano docker-compose.yml   # fill in tokens, guild/channel IDs and broker address
 
 # 3. Build & start
 docker compose up -d --build
@@ -32,26 +35,22 @@ Prebuilt images are published to GitHub Container Registry on every release
 tag (`vX.Y.Z`): `ghcr.io/lemonjoey/mqttdiscordbot:<version>` plus `:latest`
 (adjust the username in `docker-compose.yml` if your GitHub handle differs).
 
-### Moving the `.env` file
+### Where the configuration lives
 
-The compose file mounts the secrets file through the `ENV_FILE` variable:
-
-```yaml
-volumes:
-  - ${ENV_FILE:-./.env}:/app/.env:ro
-```
-
-By default Compose reads `./.env` (next to `docker-compose.yml`). If you ever
-want the file to live somewhere else, just point `ENV_FILE` at it - nothing
-else has to change:
+All runtime settings (tokens, IDs, broker address) are plain `environment:`
+entries in `docker-compose.yml`. That file is **gitignored** - it holds your
+real values and never gets committed. The repository ships
+`docker-compose.example.yml` as the public template; copy it and fill it in:
 
 ```bash
-ENV_FILE=/etc/mqttdiscordbot/bot.env docker compose up -d
+cp docker-compose.example.yml docker-compose.yml
 ```
 
 ## Configuration
 
-All values live in `.env` (see [`.env.example`](.env.example) for a template):
+All values are environment variables - set them under `environment:` in
+`docker-compose.yml` (Docker) or in a `.env` file next to the binary
+(bare-metal runs):
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
@@ -61,7 +60,7 @@ All values live in `.env` (see [`.env.example`](.env.example) for a template):
 | `STATUS_OUTPUT_CHANNEL_ID` | - | - | Channel receiving the plain-text boot/shutdown notices. |
 | `STATUS_CHECK_INTERVAL` | - | `5` | Minutes between status checks. |
 | `STATUS_CHECK_DRY_RUN` | - | off | `1`/`true`/`yes`/`on` → simulate shutdowns without publishing MQTT. |
-| `DEFAULT_MQTT_SERVER` | ✅ | - | Broker as `host`, `host:port`, `mqtt://host:port` or `tcp://host:port` (plain TCP, default port `1883`). |
+| `MQTT_SERVER` | ✅ | - | Broker as `host`, `host:port`, `mqtt://host:port` or `tcp://host:port` (plain TCP, default port `1883`). |
 | `MQTTUSERNAME` | - | - | Broker username (optional). |
 | `MQTTPASSWORD` | - | - | Broker password (optional). |
 

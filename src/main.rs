@@ -13,7 +13,7 @@
 //!        (or dry-run), post a plain-text notice to `STATUS_OUTPUT_CHANNEL_ID`.
 //!
 //! All configuration is read from a `.env` file (or regular environment
-//! variables); see `.env.example` for the full list.
+//! variables); see the README for the full list.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -117,7 +117,7 @@ impl Config {
 
 impl MqttConfig {
     fn from_env() -> Result<Self> {
-        let server = required("DEFAULT_MQTT_SERVER")?;
+        let server = required("MQTT_SERVER")?;
         let (host, port) = parse_mqtt_server(&server)?;
         let username = optional("MQTTUSERNAME");
         let password = optional("MQTTPASSWORD");
@@ -146,19 +146,19 @@ fn parse_mqtt_server(raw: &str) -> Result<(String, u16)> {
         }
     }
     if s.is_empty() {
-        bail!("DEFAULT_MQTT_SERVER is empty after stripping the scheme");
+        bail!("MQTT_SERVER is empty after stripping the scheme");
     }
 
     // Handle "[::1]:1883" style IPv6, plain "host:port" and bare "host".
     let (host, port) = if let Some(rest) = s.strip_prefix('[') {
         let (addr, remainder) = rest
             .split_once(']')
-            .context("DEFAULT_MQTT_SERVER contains '[' without a matching ']'")?;
+            .context("MQTT_SERVER contains '[' without a matching ']'")?;
         let port = remainder
             .strip_prefix(':')
             .map(|p| {
                 p.parse::<u16>()
-                    .with_context(|| format!("invalid port in DEFAULT_MQTT_SERVER: {p:?}"))
+                    .with_context(|| format!("invalid port in MQTT_SERVER: {p:?}"))
             })
             .transpose()?
             .unwrap_or(1883);
@@ -168,7 +168,7 @@ fn parse_mqtt_server(raw: &str) -> Result<(String, u16)> {
             Some((h, p)) if !h.is_empty() => {
                 let port = p
                     .parse::<u16>()
-                    .with_context(|| format!("invalid port in DEFAULT_MQTT_SERVER: {p:?}"))?;
+                    .with_context(|| format!("invalid port in MQTT_SERVER: {p:?}"))?;
                 (h.to_string(), port)
             }
             _ => (s.to_string(), 1883),

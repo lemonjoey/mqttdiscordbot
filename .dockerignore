@@ -1,7 +1,17 @@
 # Never ship secrets or VCS data into the image
+
+# Docker & Compose files
+Dockerfile*
+*compose*.yml
+*compose*.yaml
+.dockerignore
+
+# Secrets & local environment files
 .env
 .env.*
 !.env.example
+
+# Version control & editor files
 .git
 .gitignore
 .github
@@ -11,6 +21,3 @@ target
 
 # Docs & orchestration are not needed inside the image
 README.md
-docker-compose.yml
-docker-compose*.yml
-Dockerfile

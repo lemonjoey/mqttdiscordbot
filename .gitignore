@@ -6,6 +6,16 @@
 .env.*
 !.env.example
 
+# Ignore local Docker Compose files
+docker-compose.yml
+docker-compose.yaml
+compose.yml
+compose.yaml
+
+# Keep the example template tracked
+!docker-compose.example.yml
+!compose.example.yaml
+
 # Editors / misc
 .idea/
 .vscode/
@@ -14,3 +24,5 @@ node_modules/
 build/
 __pycache__/
 *.pyc
+
+.clineignore

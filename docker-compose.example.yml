@@ -1,0 +1,36 @@
+# Discord-MQTT Game-Server Bot
+#
+# Copy this file to docker-compose.yml and fill in your real values:
+#   cp docker-compose.example.yml docker-compose.yml
+#
+# docker-compose.yml is gitignored on purpose - it contains your secrets
+# and must never be committed. This example file is the public template.
+services:
+  gameserver-bot:
+    # Published image (built automatically on every vX.Y.Z release tag).
+    # Adjust "lemonjoey" if your GitHub handle differs.
+    image: ghcr.io/lemonjoey/mqttdiscordbot:latest
+    # Handy for local development - lets `docker compose up --build`
+    # compile the bot from this checkout instead of pulling the image.
+    build:
+      context: .
+    restart: unless-stopped
+    init: true
+    environment:
+      # --- Discord ---
+      # Bot token from the Discord Developer Portal (Bot -> Token).
+      DISCORD_BOT_SECRET: your-discord-bot-token-here
+      # Numeric server ID where /startup is registered (right-click the
+      # server name in Discord -> Copy ID; keep the quotes).
+      DISCORD_GUILD_ID: "your-discord-guild-id-here"
+      # Channel scanned for the server-status embeds.
+      STATUS_CHECK_CHANNEL_ID: "your-discord-channel-id-here"
+      # Channel receiving the plain-text boot/shutdown notices.
+      STATUS_OUTPUT_CHANNEL_ID: "your-output-channel-here"
+      # Minutes between status checks.
+      STATUS_CHECK_INTERVAL: "5"
+      # --- MQTT broker (plain TCP) ---
+      MQTT_SERVER: your-mqtt-server-here:1883
+      # Optional broker credentials (leave empty for anonymous brokers).
+      MQTTUSERNAME: ""
+      MQTTPASSWORD: ""

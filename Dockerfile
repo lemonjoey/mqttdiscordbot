@@ -33,6 +33,7 @@ WORKDIR /app
 
 COPY --from=builder /app/target/release/mqttdiscordbot /usr/local/bin/mqttdiscordbot
 
-# docker-compose mounts the secrets file here: ${ENV_FILE:-./.env} -> /app/.env
+# Runtime configuration (bot token, broker address, channel IDs) is injected
+# via docker-compose `environment:` values - nothing secret is baked in.
 ENV RUST_LOG=info
 ENTRYPOINT ["mqttdiscordbot"]
